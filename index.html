@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>剪刀石头布 - 手势识别游戏</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      background-color: #f3f4f6;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 48rem; margin: 0 auto; }
+    .title { text-align: center; margin-bottom: 2rem; }
+    .title h1 { font-size: 2.5rem; font-weight: bold; color: #1f2937; margin-bottom: 0.5rem; }
+    .title p { color: #6b7280; }
+    .card { background: white; border-radius: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 1.5rem; margin-bottom: 1.5rem; }
+    .button { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; border: none; cursor: pointer; transition: all 0.15s; font-size: 1rem; background-color: #3b82f6; color: white; }
+    .button:hover { background-color: #2563eb; }
+    .button-large { padding: 1rem 2rem; font-size: 1.125rem; }
+    .button-secondary { background-color: #e5e7eb; color: #374151; }
+    .button-secondary:hover { background-color: #d1d5db; }
+    .scoreboard { display: flex; align-items: center; justify-content: space-between; padding: 1rem; }
+    .score-item { flex: 1; text-align: center; }
+    .score-label { font-size: 0.875rem; color: #6b7280; margin-bottom: 0.25rem; }
+    .score-value { font-size: 2rem; font-weight: bold; }
+    .score-player { color: #3b82f6; }
+    .score-ai { color: #ef4444; }
+    .score-vs { padding: 0 1.5rem; text-align: center; }
+    .score-round { font-size: 0.875rem; color: #6b7280; margin-bottom: 0.25rem; }
+    .score-vs-text { font-size: 1.5rem; font-weight: 600; color: #374151; }
+    .camera-container { position: relative; max-width: 640px; margin: 0 auto 1.5rem; }
+    .camera-wrapper { position: relative; background: #1f2937; border-radius: 0.5rem; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); aspect-ratio: 4/3; }
+    .camera-wrapper video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .camera-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(31,41,55,0.9); }
+    .camera-loading { text-align: center; color: white; }
+    .spinner { width: 3rem; height: 3rem; border: 3px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 1rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .gesture-display { padding: 1rem; text-align: center; border-radius: 0.5rem; }
+    .gesture-display-empty { background: #f3f4f6; color: #6b7280; }
+    .gesture-display-active { background: #eff6ff; border: 2px solid #3b82f6; }
+    .gesture-icon { font-size: 3rem; margin-bottom: 0.5rem; }
+    .gesture-name { font-size: 1.125rem; font-weight: 600; color: #1e40af; }
+    .game-board { text-align: center; }
+    .gesture-buttons { display: flex; gap: 1rem; justify-content: center; margin-top: 1rem; }
+    .gesture-button { background: white; border: 2px solid #d1d5db; border-radius: 0.5rem; padding: 1.5rem; cursor: pointer; transition: all 0.15s; min-width: 100px; }
+    .gesture-button:hover { border-color: #3b82f6; background: #eff6ff; transform: scale(1.05); }
+    .gesture-button:active { transform: scale(0.95); }
+    .gesture-button-icon { font-size: 3rem; margin-bottom: 0.5rem; }
+    .gesture-button-text { font-size: 0.875rem; font-weight: 500; color: #374151; }
+    .modal-overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); z-index: 50; }
+    .modal-overlay.active { display: flex; }
+    .modal-content { background: white; border-radius: 1rem; box-shadow: 0 20px 25px rgba(0,0,0,0.15); padding: 2rem; max-width: 28rem; width: 100%; margin: 1rem; }
+    .modal-result { border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1.5rem; text-align: center; }
+    .modal-result-win { background: #10b981; color: white; }
+    .modal-result-lose { background: #ef4444; color: white; }
+    .modal-result-draw { background: #f59e0b; color: white; }
+    .modal-emoji { font-size: 4rem; margin-bottom: 0.5rem; }
+    .modal-text { font-size: 1.5rem; font-weight: bold; }
+    .modal-gestures { display: flex; align-items: center; justify-content: space-around; margin-bottom: 2rem; }
+    .modal-gesture { text-align: center; }
+    .modal-gesture-icon { font-size: 4rem; margin-bottom: 0.5rem; }
+    .modal-gesture-name { font-size: 1.125rem; font-weight: 600; }
+    .modal-gesture-label { font-size: 0.875rem; color: #6b7280; }
+    .modal-vs { font-size: 1.5rem; font-weight: bold; color: #9ca3af; }
+    .modal-buttons { display: flex; gap: 1rem; }
+    .modal-buttons button { flex: 1; }
+    .countdown-overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); z-index: 50; }
+    .countdown-overlay.active { display: flex; }
+    .countdown-number { font-size: 6rem; font-weight: bold; color: white; animation: bounce 1s ease-in-out; }
+    @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+    .welcome { text-align: center; padding: 2rem 0; }
+    .welcome-icons { font-size: 4rem; margin-bottom: 1rem; }
+    .welcome h2 { font-size: 1.5rem; font-weight: bold; color: #1f2937; margin-bottom: 0.5rem; }
+    .welcome p { color: #6b7280; }
+    .welcome-rules { background: #eff6ff; border-radius: 0.5rem; padding: 1.5rem; margin: 1.5rem 0; text-align: left; }
+    .welcome-rules h3 { font-weight: 600; color: #1e40af; margin-bottom: 0.75rem; }
+    .welcome-rules ul { list-style: none; }
+    .welcome-rules li { color: #1e3a8a; font-size: 0.875rem; margin-bottom: 0.5rem; padding-left: 1rem; position: relative; }
+    .welcome-rules li:before { content: '•'; position: absolute; left: 0; }
+    .welcome-button { width: 100%; }
+    .welcome-hint { text-align: center; color: #6b7280; font-size: 0.875rem; margin-top: 1rem; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="title">
+      <h1>🎮 剪刀石头布</h1>
+      <p>使用摄像头识别手势对战</p>
+    </div>
+
+    <div id="welcome-screen" class="card">
+      <div class="welcome">
+        <div class="welcome-icons">✊ ✌️ 🖐️</div>
+        <h2>欢迎来到剪刀石头布游戏</h2>
+        <p>使用你的摄像头识别手势，与 AI 进行对战！</p>
+      </div>
+      <div class="welcome-rules">
+        <h3>游戏规则：</h3>
+        <ul>
+          <li>点击开始后，会进行 3-2-1 倒计时</li>
+          <li>倒计时结束时，选择你的手势（石头、剪刀或布）</li>
+          <li>AI 会随机出拳，判定胜负</li>
+          <li>胜利得 1 分，先到目标分数获胜</li>
+        </ul>
+      </div>
+      <button onclick="startGame()" class="button button-large welcome-button">开始游戏</button>
+      <p class="welcome-hint">需要授权摄像头权限</p>
+    </div>
+
+    <div id="game-screen" class="hidden">
+      <div class="card">
+        <div class="scoreboard">
+          <div class="score-item">
+            <div class="score-label">你</div>
+            <div class="score-value score-player" id="player-score">0</div>
+          </div>
+          <div class="score-vs">
+            <div class="score-round">第 <span id="round-number">1</span> 回合</div>
+            <div class="score-vs-text">VS</div>
+          </div>
+          <div class="score-item">
+            <div class="score-label">AI</div>
+            <div class="score-value score-ai" id="ai-score">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="camera-container">
+        <div class="camera-wrapper">
+          <video id="video" autoplay playsinline muted></video>
+          <div id="camera-overlay" class="camera-overlay">
+            <div class="camera-loading">
+              <div class="spinner"></div>
+              <p>正在初始化摄像头...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="gesture-display" class="gesture-display gesture-display-empty">
+          <p>请将手放在摄像头前</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="game-board">
+          <div id="idle-controls">
+            <button onclick="startRound()" class="button button-large">开始游戏</button>
+            <p style="color: #6b7280; font-size: 0.875rem; margin-top: 1rem;">点击开始后，请在倒计时结束时展示手势</p>
+          </div>
+          <div id="playing-controls" class="hidden">
+            <p style="font-size: 1.125rem; font-weight: 600; color: #374151; margin-bottom: 1rem;">请选择你的手势：</p>
+            <div class="gesture-buttons">
+              <button onclick="playGesture('rock')" class="gesture-button">
+                <div class="gesture-button-icon">✊</div>
+                <div class="gesture-button-text">石头</div>
+              </button>
+              <button onclick="playGesture('paper')" class="gesture-button">
+                <div class="gesture-button-icon">🖐️</div>
+                <div class="gesture-button-text">布</div>
+              </button>
+              <button onclick="playGesture('scissors')" class="gesture-button">
+                <div class="gesture-button-icon">✌️</div>
+                <div class="gesture-button-text">剪刀</div>
+              </button>
+            </div>
+          </div>
+          <div id="countdown-controls" class="hidden">
+            <p style="color: #6b7280; font-size: 1.125rem; padding: 2rem 0;">准备...</p>
+          </div>
+          <div id="result-controls" class="hidden">
+            <p style="color: #6b7280; font-size: 1.125rem; padding: 2rem 0;">查看结果...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay">
+    <div class="countdown-number" id="countdown-number">3</div>
+  </div>
+
+  <div id="result-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div id="modal-result" class="modal-result">
+        <div class="modal-emoji" id="result-emoji">🎉</div>
+        <div class="modal-text" id="result-text">你赢了！</div>
+      </div>
+      <div class="modal-gestures">
+        <div class="modal-gesture">
+          <div class="modal-gesture-icon" id="player-gesture-icon">✊</div>
+          <div class="modal-gesture-name" id="player-gesture-name">石头</div>
+          <div class="modal-gesture-label">你</div>
+        </div>
+        <div class="modal-vs">VS</div>
+        <div class="modal-gesture">
+          <div class="modal-gesture-icon" id="ai-gesture-icon">✌️</div>
+          <div class="modal-gesture-name" id="ai-gesture-name">剪刀</div>
+          <div class="modal-gesture-label">AI</div>
+        </div>
+      </div>
+      <div class="modal-buttons">
+        <button onclick="nextRound()" class="button">下一回合</button>
+        <button onclick="resetGame()" class="button button-secondary">重新开始</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GESTURE_NAMES = { rock: '石头', paper: '布', scissors: '剪刀' };
+    const GESTURE_ICONS = { rock: '✊', paper: '🖐️', scissors: '✌️' };
+    let gameState = { status: 'idle', round: 1, playerScore: 0, aiScore: 0, playerGesture: null, aiGesture: null, result: null };
+    let videoStream = null;
+
+    async function startGame() {
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
+        const video = document.getElementById('video');
+        video.srcObject = videoStream;
+        document.getElementById('camera-overlay').classList.add('hidden');
+        document.getElementById('welcome-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+      } catch (err) {
+        alert('无法访问摄像头，请授权后重试');
+        console.error('Camera error:', err);
+      }
+    }
+
+    async function startRound() {
+      gameState.status = 'countdown';
+      showControls('countdown-controls');
+      const countdownOverlay = document.getElementById('countdown-overlay');
+      const countdownNumber = document.getElementById('countdown-number');
+      countdownOverlay.classList.add('active');
+      for (let i = 3; i > 0; i--) {
+        countdownNumber.textContent = i;
+        await delay(1000);
+      }
+      countdownOverlay.classList.remove('active');
+      gameState.status = 'playing';
+      showControls('playing-controls');
+    }
+
+    async function playGesture(gesture) {
+      gameState.playerGesture = gesture;
+      await delay(1000);
+      const gestures = ['rock', 'paper', 'scissors'];
+      gameState.aiGesture = gestures[Math.floor(Math.random() * gestures.length)];
+      gameState.result = judge(gameState.playerGesture, gameState.aiGesture);
+      if (gameState.result === 'win') gameState.playerScore++;
+      else if (gameState.result === 'lose') gameState.aiScore++;
+      showResult();
+    }
+
+    function judge(player, ai) {
+      if (player === ai) return 'draw';
+      if ((player === 'rock' && ai === 'scissors') || (player === 'paper' && ai === 'rock') || (player === 'scissors' && ai === 'paper')) return 'win';
+      return 'lose';
+    }
+
+    function showResult() {
+      gameState.status = 'result';
+      showControls('result-controls');
+      document.getElementById('player-score').textContent = gameState.playerScore;
+      document.getElementById('ai-score').textContent = gameState.aiScore;
+      document.getElementById('round-number').textContent = gameState.round;
+      const modalResult = document.getElementById('modal-result');
+      const resultEmoji = document.getElementById('result-emoji');
+      const resultText = document.getElementById('result-text');
+      modalResult.className = 'modal-result modal-result-' + gameState.result;
+      if (gameState.result === 'win') { resultEmoji.textContent = '🎉'; resultText.textContent = '你赢了！'; }
+      else if (gameState.result === 'lose') { resultEmoji.textContent = '😢'; resultText.textContent = '你输了！'; }
+      else { resultEmoji.textContent = '🤝'; resultText.textContent = '平局！'; }
+      document.getElementById('player-gesture-icon').textContent = GESTURE_ICONS[gameState.playerGesture];
+      document.getElementById('player-gesture-name').textContent = GESTURE_NAMES[gameState.playerGesture];
+      document.getElementById('ai-gesture-icon').textContent = GESTURE_ICONS[gameState.aiGesture];
+      document.getElementById('ai-gesture-name').textContent = GESTURE_NAMES[gameState.aiGesture];
+      document.getElementById('result-modal').classList.add('active');
+    }
+
+    function nextRound() {
+      document.getElementById('result-modal').classList.remove('active');
+      gameState.round++;
+      gameState.playerGesture = null;
+      gameState.aiGesture = null;
+      gameState.result = null;
+      gameState.status = 'idle';
+      document.getElementById('round-number').textContent = gameState.round;
+      showControls('idle-controls');
+    }
+
+    function resetGame() {
+      document.getElementById('result-modal').classList.remove('active');
+      gameState = { status: 'idle', round: 1, playerScore: 0, aiScore: 0, playerGesture: null, aiGesture: null, result: null };
+      document.getElementById('player-score').textContent = 0;
+      document.getElementById('ai-score').textContent = 0;
+      document.getElementById('round-number').textContent = 1;
+      showControls('idle-controls');
+    }
+
+    function showControls(controlId) {
+      ['idle-controls', 'playing-controls', 'countdown-controls', 'result-controls'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(controlId).classList.remove('hidden');
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+  </script>
+</body>
+</html>
